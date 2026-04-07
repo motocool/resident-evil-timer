@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biohazard Timer</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="scanlines"></div>
+    <div class="container">
+        <div class="header">
+            <div class="logo">
+                <span class="bio-icon">☣</span>
+                <span class="corp-name">UMBRELLA CORP.</span>
+            </div>
+            <div class="warning">SYSTEM OVERRIDE INITIATED</div>
+        </div>
+        
+        <div class="timer-display">
+            <div class="time-label">T-MINUS</div>
+            <div class="time" id="time">05:00.00</div>
+            <div class="status" id="status">STANDBY</div>
+        </div>
+        
+        <div class="controls">
+            <button id="startBtn" class="btn btn-primary">INITIATE</button>
+            <button id="pauseBtn" class="btn btn-secondary">HALT</button>
+            <button id="resetBtn" class="btn btn-danger">RESET</button>
+        </div>
+        
+        <div class="footer">
+            <div class="auth">AUTHORIZED PERSONNEL ONLY</div>
+            <div class="id">ID: 0x94F2B</div>
+        </div>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>
