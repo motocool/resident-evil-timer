@@ -1,41 +1,683 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Biohazard Timer</title>
-    <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UMBRELLA CORP. MAINFRAME</title>
+<style>
+:root {
+  --re-red: #d30000;
+  --re-dark-red: #5a0000;
+  --re-white: #e0e0e0;
+  --re-black: #000000;
+  --re-grey: #1a1a1a;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--re-black);
+  color: var(--re-white);
+  font-family: "Courier New", Courier, monospace;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  user-select: none;
+}
+
+/* CRT Scanlines */
+.scanlines {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: 
+    linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%),
+    linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+  background-size: 100% 4px, 3px 100%;
+  pointer-events: none;
+  z-index: 100;
+  opacity: 0.7;
+}
+
+/* Red Strobe Alert Light */
+.strobe {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(211, 0, 0, 0.2);
+  pointer-events: none;
+  z-index: 99;
+  opacity: 0;
+}
+body.state-alert .strobe {
+  animation: strobe-flash 1.5s infinite;
+}
+@keyframes strobe-flash {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+.terminal-container {
+  width: 100%;
+  max-width: 1000px;
+  height: 90vh;
+  padding: 20px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 10;
+}
+
+/* Header Section */
+.header {
+  display: flex;
+  align-items: center;
+  border-bottom: 3px solid var(--re-red);
+  padding-bottom: 20px;
+  margin-bottom: 30px;
+}
+
+/* Pure CSS Umbrella Logo */
+.umbrella-logo {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 22.5deg,
+    var(--re-red) 0 45deg,
+    var(--re-white) 45deg 90deg,
+    var(--re-red) 90deg 135deg,
+    var(--re-white) 135deg 180deg,
+    var(--re-red) 180deg 225deg,
+    var(--re-white) 225deg 270deg,
+    var(--re-red) 270deg 315deg,
+    var(--re-white) 315deg 360deg
+  );
+  border: 2px solid var(--re-black);
+  box-shadow: 0 0 15px rgba(211, 0, 0, 0.4), inset 0 0 10px rgba(0,0,0,0.5);
+  margin-right: 25px;
+}
+
+.title-box {
+  flex-grow: 1;
+}
+.title-box h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: bold;
+  letter-spacing: 4px;
+}
+.title-box h2 {
+  margin: 5px 0 0 0;
+  font-size: 16px;
+  color: var(--re-red);
+  letter-spacing: 6px;
+  font-weight: normal;
+}
+.sys-time {
+  font-size: 18px;
+  color: var(--re-white);
+  text-align: right;
+  letter-spacing: 2px;
+}
+
+/* Warning Banner */
+.warning-banner {
+  background-color: var(--re-grey);
+  color: var(--re-white);
+  border: 2px solid #333;
+  padding: 15px;
+  font-size: 28px;
+  font-weight: bold;
+  text-align: center;
+  letter-spacing: 12px;
+  margin-bottom: 40px;
+  text-transform: uppercase;
+}
+body.state-alert .warning-banner {
+  background-color: var(--re-red);
+  color: var(--re-black);
+  border-color: var(--re-red);
+  animation: banner-blink 0.5s infinite;
+}
+@keyframes banner-blink {
+  0%, 100% { background-color: var(--re-red); color: var(--re-black); }
+  50% { background-color: var(--re-black); color: var(--re-red); }
+}
+
+/* Timer Display */
+.timer-section {
+  text-align: center;
+  margin-bottom: 40px;
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+#countdown-display {
+  font-size: clamp(80px, 15vw, 180px);
+  font-weight: bold;
+  line-height: 1;
+  letter-spacing: 8px;
+  color: var(--re-white);
+  text-shadow: 0 0 15px rgba(255,255,255,0.3);
+}
+body.state-alert #countdown-display {
+  color: var(--re-red);
+  text-shadow: 0 0 30px rgba(211,0,0,0.8);
+}
+
+/* Retro Console Output */
+.console-box {
+  background: rgba(0, 0, 0, 0.8);
+  border: 1px solid var(--re-dark-red);
+  padding: 15px;
+  height: 120px;
+  margin-bottom: 30px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--re-white);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  box-shadow: inset 0 0 20px rgba(211,0,0,0.1);
+}
+.console-line {
+  margin: 4px 0;
+  opacity: 0.9;
+}
+.console-line::before {
+  content: "> ";
+  color: var(--re-red);
+  font-weight: bold;
+}
+.console-cursor {
+  display: inline-block;
+  width: 10px;
+  height: 1em;
+  background-color: var(--re-red);
+  vertical-align: text-bottom;
+  margin-left: 5px;
+  animation: cursor-blink 1s step-end infinite;
+}
+@keyframes cursor-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* Controls */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  justify-content: center;
+  align-items: stretch;
+  background: var(--re-grey);
+  padding: 20px;
+  border: 1px solid #333;
+}
+.input-group {
+  display: flex;
+  align-items: center;
+  border: 1px solid #444;
+}
+.input-group label {
+  background: #222;
+  padding: 10px 15px;
+  font-size: 14px;
+  color: #aaa;
+  text-transform: uppercase;
+}
+.input-group input {
+  background: var(--re-black);
+  border: none;
+  color: var(--re-white);
+  font-family: inherit;
+  font-size: 18px;
+  padding: 10px;
+  width: 60px;
+  text-align: center;
+  outline: none;
+}
+.input-group input:focus {
+  background: #111;
+  color: var(--re-red);
+}
+
+button {
+  background: var(--re-dark-red);
+  color: var(--re-white);
+  border: 1px solid var(--re-red);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: bold;
+  padding: 0 30px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  transition: background 0.2s, color 0.2s;
+}
+button:hover {
+  background: var(--re-red);
+  color: var(--re-black);
+}
+button:active {
+  transform: translateY(2px);
+}
+.btn-secondary {
+  background: #222;
+  border-color: #555;
+}
+.btn-secondary:hover {
+  background: #555;
+  color: var(--re-white);
+}
+
+/* OVER State Styles */
+body.state-over .warning-banner {
+  background: var(--re-white);
+  color: var(--re-black);
+  border-color: var(--re-white);
+  animation: none;
+}
+body.state-over #countdown-display {
+  color: #333;
+  text-shadow: none;
+  text-decoration: line-through;
+}
+body.state-over .umbrella-logo {
+  filter: grayscale(100%) brightness(0.5);
+  box-shadow: none;
+}
+body.state-over .strobe {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .header { flex-direction: column; text-align: center; }
+  .umbrella-logo { margin: 0 0 15px 0; }
+  .sys-time { text-align: center; margin-top: 10px; }
+  .warning-banner { font-size: 18px; letter-spacing: 4px; padding: 10px; }
+  .controls { padding: 15px; gap: 10px; }
+  button { padding: 10px; }
+}
+</style>
 </head>
 <body>
-    <div class="scanlines"></div>
-    <div class="container">
-        <div class="header">
-            <div class="logo">
-                <span class="bio-icon">☣</span>
-                <span class="corp-name">UMBRELLA CORP.</span>
-            </div>
-            <div class="warning">SYSTEM OVERRIDE INITIATED</div>
-        </div>
-        
-        <div class="timer-display">
-            <div class="time-label">T-MINUS</div>
-            <div class="time" id="time">05:00.00</div>
-            <div class="status" id="status">STANDBY</div>
-        </div>
-        
-        <div class="controls">
-            <button id="startBtn" class="btn btn-primary">INITIATE</button>
-            <button id="pauseBtn" class="btn btn-secondary">HALT</button>
-            <button id="resetBtn" class="btn btn-danger">RESET</button>
-        </div>
-        
-        <div class="footer">
-            <div class="auth">AUTHORIZED PERSONNEL ONLY</div>
-            <div class="id">ID: 0x94F2B</div>
-        </div>
+
+<div class="scanlines"></div>
+<div class="strobe"></div>
+
+<div class="terminal-container">
+  
+  <div class="header">
+    <div class="umbrella-logo"></div>
+    <div class="title-box">
+      <h1>UMBRELLA CORPORATION</h1>
+      <h2>MAINFRAME TERMINAL // NEST-04</h2>
+    </div>
+    <div class="sys-time">SYS: <span id="sys-time">00:00:00</span></div>
+  </div>
+
+  <div class="warning-banner" id="warning-banner">SYSTEM SECURE</div>
+
+  <div class="timer-section">
+    <div id="countdown-display">10:00.00</div>
+  </div>
+
+  <div class="console-box" id="console-box">
+    <!-- Log lines will be injected here -->
+    <div id="cursor-container"><span class="console-cursor"></span></div>
+  </div>
+
+  <div class="controls">
+    <div class="input-group">
+      <label>H</label><input type="number" id="hours" value="0" min="0">
+    </div>
+    <div class="input-group">
+      <label>M</label><input type="number" id="minutes" value="10" min="0">
+    </div>
+    <div class="input-group">
+      <label>S</label><input type="number" id="seconds" value="0" min="0">
+    </div>
+    <div class="input-group">
+      <label>WARN (M)</label><input type="number" id="alert-duration" value="1" min="0">
+    </div>
+    <div class="input-group" style="display: none;">
+      <!-- Hidden but kept for logic compatibility -->
+      <label>SND</label><input type="text" id="sound-enabled" value="Y" maxlength="1">
     </div>
     
-    <script src="script.js"></script>
+    <button onclick="toggleTimer()" id="btn-main">INITIATE</button>
+    <button class="btn-secondary" onclick="resetTimer()">ABORT</button>
+    <button class="btn-secondary" onclick="toggleFullscreen()">FULL</button>
+  </div>
+
+</div>
+
+<script>
+// --- Retro Web Audio Synthesizer ---
+let audioCtx;
+let alertInterval;
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playAlertBeep() {
+  if (!audioCtx || !soundEnabled) return;
+  const t = audioCtx.currentTime;
+
+  // Master Gain to control overall volume
+  const masterGain = audioCtx.createGain();
+  masterGain.connect(audioCtx.destination);
+  masterGain.gain.setValueAtTime(0.08, t);
+  masterGain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+
+  // Oscillator 1: High piercing alarm tone
+  const osc1 = audioCtx.createOscillator();
+  osc1.type = 'square';
+  osc1.frequency.setValueAtTime(880, t); // A5
+  osc1.frequency.setValueAtTime(1108.73, t + 0.15); // C#6 (Major third jump)
+  osc1.frequency.setValueAtTime(880, t + 0.3); // Back to A5
+  osc1.connect(masterGain);
+  
+  // Oscillator 2: Dissonant undertone (Devil's interval)
+  const osc2 = audioCtx.createOscillator();
+  osc2.type = 'sawtooth';
+  osc2.frequency.setValueAtTime(622.25, t); // Eb5 (Tritone against A)
+  osc2.frequency.setValueAtTime(783.99, t + 0.15); // G5
+  osc2.frequency.setValueAtTime(622.25, t + 0.3);
+  
+  // Sub-gain for the harsh sawtooth to balance mix
+  const osc2Gain = audioCtx.createGain();
+  osc2Gain.gain.value = 0.5;
+  osc2.connect(osc2Gain);
+  osc2Gain.connect(masterGain);
+
+  // LFO (Low Frequency Oscillator) for harsh vibrato/wobble effect
+  const lfo = audioCtx.createOscillator();
+  lfo.type = 'sine';
+  lfo.frequency.value = 25; // Fast flutter
+  const lfoGain = audioCtx.createGain();
+  lfoGain.gain.value = 15; // Pitch modulation depth
+  lfo.connect(lfoGain);
+  
+  // Connect LFO to pitch of both main oscillators
+  lfoGain.connect(osc1.frequency);
+  lfoGain.connect(osc2.frequency);
+
+  // Start everything
+  osc1.start(t);
+  osc2.start(t);
+  lfo.start(t);
+  
+  // Stop everything
+  osc1.stop(t + 0.8);
+  osc2.stop(t + 0.8);
+  lfo.stop(t + 0.8);
+}
+
+function startAlertLoop() {
+  initAudio();
+  if (!alertInterval && soundEnabled) {
+    playAlertBeep();
+    alertInterval = setInterval(playAlertBeep, 1200); // Trigger every 1.2s for rhythmic spacing
+  }
+}
+
+function stopAlertLoop() {
+  if (alertInterval) {
+    clearInterval(alertInterval);
+    alertInterval = null;
+  }
+}
+
+function playEndSound() {
+  initAudio();
+  stopAlertLoop();
+  if (!soundEnabled) return;
+  
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  
+  // Power down / Detonation low rumble
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 3);
+  
+  gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 3);
+  
+  osc.start(audioCtx.currentTime);
+  osc.stop(audioCtx.currentTime + 3);
+}
+
+// --- Terminal Console Logic ---
+const maxLogLines = 3;
+function logToConsole(message) {
+  const consoleBox = document.getElementById('console-box');
+  const cursorContainer = document.getElementById('cursor-container');
+  
+  const newLine = document.createElement('div');
+  newLine.className = 'console-line';
+  newLine.innerText = message;
+  
+  consoleBox.insertBefore(newLine, cursorContainer);
+  
+  const lines = consoleBox.querySelectorAll('.console-line');
+  if (lines.length > maxLogLines) {
+    consoleBox.removeChild(lines[0]);
+  }
+}
+
+// --- Core Timer Logic ---
+let elapsedTime = 0;
+let timerState = 0; // 0=stopped, 1=running
+let startTime;
+let duration = 10 * 60;
+let alertDuration = 1 * 60;
+let soundEnabled = true;
+let alertSoundPlayed = false;
+let endSoundPlayed = false;
+let currentState = "normal";
+
+function init() {
+  loadSettings();
+  updateSysTime();
+  setInterval(updateSysTime, 1000);
+  
+  logToConsole("U.M.B.R.E.L.L.A. OS V1.4.2 BOOT SEQUENCE COMPLETE.");
+  logToConsole("ESTABLISHING CONNECTION TO NEST FACILITY...");
+  logToConsole("AWAITING OPERATOR DIRECTIVE.");
+  
+  updateDisplay();
+}
+
+function updateSysTime() {
+  const d = new Date();
+  document.getElementById('sys-time').innerText = 
+    String(d.getHours()).padStart(2,'0') + ':' + 
+    String(d.getMinutes()).padStart(2,'0') + ':' + 
+    String(d.getSeconds()).padStart(2,'0');
+}
+
+function calculateDuration() {
+  const h = parseInt(document.getElementById("hours").value) || 0;
+  const m = parseInt(document.getElementById("minutes").value) || 0;
+  const s = parseInt(document.getElementById("seconds").value) || 0;
+  return h * 3600 + m * 60 + s;
+}
+
+function toggleTimer() {
+  duration = calculateDuration() || 10 * 60;
+  alertDuration = (parseFloat(document.getElementById("alert-duration").value) || 1) * 60;
+  soundEnabled = document.getElementById("sound-enabled").value.toUpperCase() === 'Y';
+  saveSettings();
+  
+  if (timerState === 0) {
+    initAudio(); // User interaction enables audio
+    timerState = 1;
+    startTime = new Date();
+    startTime.setTime(startTime.getTime() - elapsedTime);
+    
+    document.getElementById('btn-main').innerText = "PAUSE";
+    document.getElementById('warning-banner').innerText = "SELF-DESTRUCT SEQUENCE ENGAGED";
+    logToConsole("AUTHORIZATION ACCEPTED. DETONATION SEQUENCE INITIATED.");
+    
+    // Resume alert loop if started within alert duration
+    const remainingMs = (duration * 1000) - elapsedTime;
+    const remainingSeconds = Math.floor(remainingMs / 1000);
+    if (remainingSeconds <= alertDuration && remainingSeconds > 0) {
+      startAlertLoop();
+    }
+  } else {
+    timerState = 0;
+    const now = new Date();
+    elapsedTime = now.getTime() - startTime.getTime();
+    
+    document.getElementById('btn-main').innerText = "RESUME";
+    logToConsole("SEQUENCE PAUSED. MANUAL OVERRIDE DETECTED.");
+    stopAlertLoop();
+  }
+}
+
+function resetTimer() {
+  timerState = 0;
+  elapsedTime = 0;
+  alertSoundPlayed = false;
+  endSoundPlayed = false;
+  duration = calculateDuration() || 10 * 60;
+  alertDuration = (parseFloat(document.getElementById("alert-duration").value) || 1) * 60;
+  soundEnabled = document.getElementById("sound-enabled").value.toUpperCase() === 'Y';
+  saveSettings();
+  setState("normal");
+  stopAlertLoop();
+  
+  document.getElementById('btn-main').innerText = "INITIATE";
+  document.getElementById('warning-banner').innerText = "SYSTEM SECURE";
+  logToConsole("ABORT COMMAND CONFIRMED. SYSTEM RESET.");
+  updateDisplay();
+}
+
+function setState(state) {
+  if (currentState === state) return;
+  currentState = state;
+  document.body.className = '';
+  if (state !== 'normal') {
+    document.body.classList.add('state-' + state);
+  }
+}
+
+function formatTimeStrWithCenti(totalMilliseconds) {
+  const absMs = Math.abs(totalMilliseconds);
+  const totalSeconds = Math.floor(absMs / 1000);
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  const cs = Math.floor((absMs % 1000) / 10);
+  
+  const mm = m < 10 ? "0" + m : m;
+  const ss = s < 10 ? "0" + s : s;
+  const ccs = cs < 10 ? "0" + cs : cs;
+  
+  let str = h > 0 ? (h < 10 ? "0"+h : h) + ":" + mm + ":" + ss : mm + ":" + ss;
+  str += "." + ccs;
+  
+  if (totalMilliseconds < 0) str = "-" + str;
+  return str;
+}
+
+function updateDisplay() {
+  requestAnimationFrame(updateDisplay);
+  
+  const display = document.getElementById("countdown-display");
+  
+  if (timerState === 1) {
+    const now = new Date();
+    elapsedTime = now.getTime() - startTime.getTime();
+    const remainingMs = (duration * 1000) - elapsedTime;
+    const remainingSeconds = Math.floor(remainingMs / 1000);
+    
+    display.innerText = formatTimeStrWithCenti(remainingMs);
+    
+    if (remainingMs <= 0) {
+      if (currentState !== "over") {
+        setState("over");
+        document.getElementById('warning-banner').innerText = "DETONATION SUCCESSFUL";
+        logToConsole("CRITICAL EVENT: FACILITY DESTROYED.");
+        logToConsole("ALL BIOLOGICAL DATA PURGED.");
+        if (!endSoundPlayed && soundEnabled) {
+          endSoundPlayed = true;
+          playEndSound();
+        }
+      }
+    } else if (remainingSeconds <= alertDuration) {
+      if (currentState !== "alert") {
+        setState("alert");
+        document.getElementById('warning-banner').innerText = "WARNING - EVACUATE IMMEDIATELY";
+        logToConsole("CRITICAL ALERT: DETONATION IMMINENT.");
+        logToConsole("ALL PERSONNEL MUST EVACUATE VIA BOTTOM TRAIN.");
+        if (!alertSoundPlayed && soundEnabled) {
+          alertSoundPlayed = true;
+          startAlertLoop();
+        }
+      }
+    } else {
+      if (currentState !== "normal") {
+        setState("normal");
+        stopAlertLoop();
+      }
+    }
+  } else {
+    // Render static set time
+    display.innerText = formatTimeStrWithCenti(calculateDuration() * 1000);
+  }
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(()=>{});
+  } else if (document.exitFullscreen) {
+    document.exitFullscreen().catch(()=>{});
+  }
+}
+
+function saveSettings() {
+  localStorage.setItem("umbrella-classic-v2", JSON.stringify({
+    hours: document.getElementById("hours").value,
+    minutes: document.getElementById("minutes").value,
+    seconds: document.getElementById("seconds").value,
+    alertDuration: document.getElementById("alert-duration").value,
+    soundEnabled: document.getElementById("sound-enabled").value
+  }));
+}
+
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem("umbrella-classic-v2"));
+    if (s) {
+      document.getElementById("hours").value = s.hours || 0;
+      document.getElementById("minutes").value = s.minutes || 10;
+      document.getElementById("seconds").value = s.seconds || 0;
+      document.getElementById("alert-duration").value = s.alertDuration || 1;
+      if (document.getElementById("sound-enabled")) {
+        document.getElementById("sound-enabled").value = s.soundEnabled || "Y";
+      }
+    }
+  } catch(e){}
+}
+
+init();
+</script>
 </body>
 </html>
