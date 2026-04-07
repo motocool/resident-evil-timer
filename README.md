@@ -1,6 +1,6 @@
-# 生化危机自毁倒计时器 ☣️
+# 自毁倒计时器 ☣️🎬
 
-一个复古未来风格的 *Resident Evil*（保护伞公司）主题自毁倒计时器，使用纯 HTML、CSS 和原生 JavaScript 构建。
+复古未来风格的主题自毁倒计时器合集，包含 *Resident Evil*（保护伞公司）和 *The Matrix*（黑客帝国）两种主题，使用纯 HTML、CSS 和原生 JavaScript 构建。
 
 🌐 **[在线演示 (GitHub Pages)](https://motocool.github.io/resident-evil-timer/)**
 
@@ -8,13 +8,14 @@
 
 ## 🎮 版本一览
 
-本项目包含三个不同风格的计时器版本：
+本项目包含四个不同风格的计时器版本：
 
 | 文件 | 风格 | 特色 |
 |------|------|------|
 | `index.html` | 保护伞终端 (Umbrella Terminal) | 经典红白黑配色、CSS 八角 logo、控制台日志、Web Audio 合成警报 |
 | `timer-biohazard.htm` | 生化危机 (Biohazard Matrix) | 基因代码雨 Canvas 动画、故障文字特效、橙色警报状态 |
 | `timer-umbrella.htm` | 保护伞主机 (Umbrella Mainframe) | 与 index.html 相同的经典终端风格 |
+| `timer-matrix.htm` | 黑客帝国 (Matrix Terminal) | 绿色代码雨 3D 透视效果、毫秒显示、故障文字特效、青色警报/红色终结 |
 
 ---
 
@@ -33,6 +34,11 @@
 - **基因代码雨**（timer-biohazard.htm）：
   - Canvas 绘制的 ACTG/病毒主题字符雨
   - 颜色随状态变化（红 → 橙 → 白）
+  - 数字切换时的故障（Glitch）文字特效
+- **黑客帝国代码雨**（timer-matrix.htm）：
+  - Canvas 绘制的经典绿色字符雨，3D 透视倾斜效果
+  - 颜色随状态变化（绿 → 青 → 红）
+  - 毫秒级精度显示
   - 数字切换时的故障（Glitch）文字特效
 - **控制台输出日志**：复古打字机风格的系统事件日志
 - **完全可定制**：可设置小时、分钟、秒数及警告阶段阈值
@@ -71,6 +77,7 @@
 ├── index.html              # 保护伞终端版（主入口）
 ├── timer-biohazard.htm     # 生化危机代码雨版
 ├── timer-umbrella.htm      # 保护伞主机版
+├── timer-matrix.htm        # 黑客帝国代码雨版
 ├── script.js               # 简化版计时器脚本
 ├── style.css               # 简化版样式
 └── .github/
@@ -82,4 +89,4 @@
 
 ## ⚠️ 免责声明
 
-本项目为受 *Resident Evil* 游戏系列启发的粉丝创作。保护伞公司名称及相关图标的所有权归 Capcom Co., Ltd. 所有。
+本项目为受 *Resident Evil* 游戏系列和 *The Matrix* 电影启发的粉丝创作。保护伞公司名称及相关图标的所有权归 Capcom Co., Ltd. 所有；The Matrix 相关版权归 Warner Bros. 所有。

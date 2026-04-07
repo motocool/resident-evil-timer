@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matrix Terminal</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --matrix-bg: #030303;
+  --matrix-color: #00ff41;
+  --matrix-color-dim: #008f11;
+  --matrix-color-alert: #00ffff;
+  --matrix-color-over: #ff003c;
+  --crt-flicker: rgba(0, 255, 65, 0.03);
+}
+@font-face {
+  font-family: 'Matrix';
+  src: local('Courier New'), local('Courier'), monospace;
+}
+body {
+  font-family: 'Matrix', monospace;
+  background-color: var(--matrix-bg);
+  color: var(--matrix-color);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+/* 顶级 CRT 屏幕滤镜 */
+body::after {
+  content: " ";
+  display: block;
+  position: absolute;
+  top: 0; left: 0; bottom: 0; right: 0;
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+  z-index: 999;
+  background-size: 100% 2px, 3px 100%;
+  pointer-events: none;
+}
+#matrix-rain {
+  position: absolute;
+  top: -10%; left: -10%; width: 120%; height: 120%;
+  z-index: 1;
+  opacity: 0.8;
+  transform: perspective(1000px) rotateX(-15deg) scale(1.05);
+  transform-origin: center center;
+}
+.hud {
+  position: relative;
+  z-index: 10;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 30px;
+  background: radial-gradient(circle, transparent 50%, rgba(0,20,0,0.8) 100%);
+}
+.header {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--matrix-color-dim);
+  padding-bottom: 10px;
+  font-size: 14px;
+  text-shadow: 0 0 5px var(--matrix-color);
+  animation: flicker 4s infinite;
+}
+.main-display {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.timer-wrapper {
+  position: relative;
+  display: inline-block;
+  margin-bottom: 20px;
+}
+#countdown-display {
+  font-size: clamp(80px, 20vw, 250px);
+  font-weight: bold;
+  letter-spacing: 4px;
+  text-shadow: 0 0 10px var(--matrix-color), 0 0 20px var(--matrix-color), 0 0 40px var(--matrix-color-dim);
+  line-height: 1;
+  position: relative;
+  transition: all 0.3s ease;
+}
+#ms-display {
+  position: absolute;
+  left: 100%;
+  bottom: 5%; /* 微调，使其靠近大数字的基线 */
+  font-size: clamp(20px, 5vw, 60px);
+  font-weight: bold;
+  color: var(--matrix-color);
+  margin-left: 20px;
+  width: 4.5ch;
+  text-align: left;
+  letter-spacing: 2px;
+  text-shadow: 0 0 5px var(--matrix-color), 0 0 10px var(--matrix-color), 0 0 20px var(--matrix-color-dim);
+  /* 像素化效果 */
+  image-rendering: pixelated;
+}
+#countdown-display.glitch {
+  animation: textGlitch 0.2s infinite;
+}
+.sys-msg {
+  font-size: clamp(14px, 2vw, 24px);
+  opacity: 0.8;
+  letter-spacing: 5px;
+}
+.controls {
+  border: 1px solid var(--matrix-color-dim);
+  background: rgba(0, 20, 0, 0.85);
+  padding: 20px;
+  box-shadow: 0 0 15px rgba(0, 255, 65, 0.1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  justify-content: center;
+  align-items: center;
+}
+.input-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+label {
+  font-size: 12px;
+  color: var(--matrix-color-dim);
+  text-transform: uppercase;
+}
+input {
+  background: transparent;
+  border: 1px solid var(--matrix-color-dim);
+  color: var(--matrix-color);
+  font-family: 'Matrix', monospace;
+  font-size: 16px;
+  padding: 5px 10px;
+  width: 60px;
+  text-align: center;
+  outline: none;
+  box-shadow: inset 0 0 5px rgba(0, 255, 65, 0.2);
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+input[type="number"] { -moz-appearance: textfield; }
+input:focus {
+  border-color: var(--matrix-color);
+  box-shadow: 0 0 8px var(--matrix-color);
+}
+
+.num-input {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--matrix-color-dim);
+  box-shadow: inset 0 0 5px rgba(0, 255, 65, 0.2);
+}
+.num-input input {
+  border: none;
+  box-shadow: none;
+  width: 40px;
+  padding: 5px 0;
+}
+.num-input button {
+  border: none;
+  background: transparent;
+  color: var(--matrix-color-dim);
+  padding: 5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.num-input button:hover {
+  color: var(--matrix-color);
+  background: rgba(0, 255, 65, 0.1);
+  box-shadow: none;
+}
+.num-input button svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+/* Switch Control */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 46px;
+  height: 24px;
+}
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider {
+  position: absolute; cursor: pointer;
+  top: 0; left: 0; right: 0; bottom: 0;
+  border: 1px solid var(--matrix-color-dim);
+  transition: .3s;
+}
+.slider:before {
+  position: absolute; content: "";
+  height: 16px; width: 16px;
+  left: 3px; bottom: 3px;
+  background-color: var(--matrix-color-dim);
+  transition: .3s;
+}
+input:checked + .slider {
+  border-color: var(--matrix-color);
+  box-shadow: 0 0 8px rgba(0, 255, 65, 0.3);
+}
+input:checked + .slider:before {
+  transform: translateX(22px);
+  background-color: var(--matrix-color);
+  box-shadow: 0 0 5px var(--matrix-color);
+}
+
+button {
+  background: transparent;
+  border: 1px solid var(--matrix-color);
+  color: var(--matrix-color);
+  font-family: 'Matrix', monospace;
+  font-size: 14px;
+  padding: 8px 20px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+button svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+button:hover {
+  background: var(--matrix-color);
+  color: var(--matrix-bg);
+  box-shadow: 0 0 15px var(--matrix-color);
+}
+button::after {
+  content: "";
+  position: absolute;
+  top: 0; left: -100%;
+  width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  transition: none;
+}
+button:hover::after {
+  left: 100%;
+  transition: left 0.4s ease-in-out;
+}
+.btn-reset { border-color: var(--matrix-color-over); color: var(--matrix-color-over); }
+.btn-reset:hover { background: var(--matrix-color-over); color: var(--matrix-bg); box-shadow: 0 0 15px var(--matrix-color-over); }
+
+/* 状态样式 */
+body.state-alert {
+  --matrix-color: var(--matrix-color-alert);
+  --matrix-color-dim: #008f8f;
+}
+body.state-over {
+  --matrix-color: var(--matrix-color-over);
+  --matrix-color-dim: #8f0022;
+}
+body.state-over .header { animation: alarmFlash 1s infinite; }
+
+/* 动画 */
+@keyframes flicker {
+  0% { opacity: 0.95; }
+  5% { opacity: 0.85; }
+  10% { opacity: 0.95; }
+  15% { opacity: 1; }
+  100% { opacity: 1; }
+}
+@keyframes textGlitch {
+  0% { transform: translate(0); text-shadow: -2px 0 red, 2px 0 cyan; }
+  20% { transform: translate(-2px, 1px); text-shadow: 2px 0 red, -2px 0 cyan; }
+  40% { transform: translate(2px, -1px); text-shadow: -2px 0 red, 2px 0 cyan; }
+  60% { transform: translate(-1px, 2px); text-shadow: 2px 0 red, -2px 0 cyan; }
+  80% { transform: translate(1px, -2px); text-shadow: -2px 0 red, 2px 0 cyan; }
+  100% { transform: translate(0); text-shadow: -2px 0 red, 2px 0 cyan; }
+}
+
+.digit {
+  position: relative;
+  display: inline-block;
+}
+.digit.tick-glitch {
+  animation: tickGlitch 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+.digit.tick-glitch::before,
+.digit.tick-glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: var(--matrix-color);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.digit.tick-glitch::before {
+  animation: glitchTop 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  text-shadow: -4px 0 var(--matrix-color-over), 2px 0 blue;
+  z-index: 2;
+}
+.digit.tick-glitch::after {
+  animation: glitchBottom 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  text-shadow: 4px 0 var(--matrix-color-alert), -2px 0 red;
+  z-index: 3;
+}
+@keyframes alarmFlash {
+  0%, 100% { background-color: transparent; }
+  50% { background-color: rgba(255, 0, 60, 0.2); }
+}
+
+@media (max-width: 768px) {
+  .hud { padding: 15px; }
+  .controls { flex-direction: column; align-items: stretch; }
+  .input-group { justify-content: space-between; }
+  input { width: 80px; }
+}
+</style>
+</head>
+<body>
+<canvas id="matrix-rain"></canvas>
+<div class="hud">
+  <div class="header">
+    <span>SYS.OP: NEO</span>
+    <span>PORT: 27015</span>
+    <span id="sys-time">00:00:00</span>
+  </div>
+  
+  <div class="main-display">
+    <div class="timer-wrapper">
+      <div id="countdown-display">10:00</div>
+      <div id="ms-display">.000</div>
+    </div>
+    <div class="sys-msg" id="sys-msg">>_ AWAITING INPUT...</div>
+  </div>
+
+  <div class="controls">
+    <div class="input-group">
+      <label>H</label>
+      <div class="num-input">
+        <button type="button" onclick="stepNum('hours', -1)"><svg viewBox="0 0 24 24"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg></button>
+        <input type="number" id="hours" value="0" min="0">
+        <button type="button" onclick="stepNum('hours', 1)"><svg viewBox="0 0 24 24"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg></button>
+      </div>
+    </div>
+    <div class="input-group">
+      <label>M</label>
+      <div class="num-input">
+        <button type="button" onclick="stepNum('minutes', -1)"><svg viewBox="0 0 24 24"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg></button>
+        <input type="number" id="minutes" value="10" min="0">
+        <button type="button" onclick="stepNum('minutes', 1)"><svg viewBox="0 0 24 24"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg></button>
+      </div>
+    </div>
+    <div class="input-group">
+      <label>S</label>
+      <div class="num-input">
+        <button type="button" onclick="stepNum('seconds', -1)"><svg viewBox="0 0 24 24"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg></button>
+        <input type="number" id="seconds" value="0" min="0">
+        <button type="button" onclick="stepNum('seconds', 1)"><svg viewBox="0 0 24 24"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg></button>
+      </div>
+    </div>
+    <div class="input-group" style="margin-left: 10px;">
+      <label>WARN</label>
+      <div class="num-input">
+        <button type="button" onclick="stepNum('alert-duration', -1)"><svg viewBox="0 0 24 24"><path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg></button>
+        <input type="number" id="alert-duration" value="1" min="0">
+        <button type="button" onclick="stepNum('alert-duration', 1)"><svg viewBox="0 0 24 24"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg></button>
+      </div>
+    </div>
+    <div class="input-group" style="margin: 0 10px;">
+      <label>SND</label>
+      <label class="switch">
+        <input type="checkbox" id="sound-enabled" checked onchange="toggleSound()">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <button id="btn-exec" onclick="toggleTimer()">
+      <svg id="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      <svg id="icon-pause" viewBox="0 0 24 24" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+      <span id="text-exec">EXECUTE</span>
+    </button>
+    <button class="btn-reset" onclick="resetTimer()">
+      <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+      <span>ABORT</span>
+    </button>
+    <button onclick="toggleFullscreen()">
+      <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+      <span>FULLSCREEN</span>
+    </button>
+  </div>
+</div>
+
+<script>
+// --- 音频合成器 ---
+let audioCtx = null;
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (AudioContext) audioCtx = new AudioContext();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playAlertSound() {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  // 模拟短促的雷达声 / 滴声
+  osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(440, audioCtx.currentTime + 0.15);
+  gain.gain.setValueAtTime(0, audioCtx.currentTime);
+  gain.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.2);
+}
+
+function playEndSound() {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  // 模拟急促刺耳的系统故障/警报声
+  osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+  osc.frequency.linearRampToValueAtTime(600, audioCtx.currentTime + 0.1);
+  osc.frequency.linearRampToValueAtTime(150, audioCtx.currentTime + 0.2);
+  osc.frequency.linearRampToValueAtTime(600, audioCtx.currentTime + 0.3);
+  gain.gain.setValueAtTime(0, audioCtx.currentTime);
+  gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.4);
+}
+
+// --- 数字雨逻辑 (经典黑客帝国实现) ---
+const canvas = document.getElementById('matrix-rain');
+const ctx = canvas.getContext('2d');
+
+let cw, ch;
+let charArr = ['0', '1', '日', '本', '語', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'Z', 'X', 'Y', '$', '+', '-', '*', '/', '%'];
+let maxCharCount = 100;
+let fallingCharArr = [];
+let fontSize = 16;
+let maxColumns;
+
+function resizeCanvas() {
+  cw = Math.floor(window.innerWidth * 1.2);
+  ch = Math.floor(window.innerHeight * 1.2);
+  canvas.width = cw;
+  canvas.height = ch;
+  maxColumns = Math.floor(cw / fontSize);
+  fallingCharArr = [];
+  for (let i = 0; i < maxColumns; i++) {
+    fallingCharArr.push(Math.random() * ch);
+  }
+}
+
+let lastDrawTime = 0;
+const targetFPS = 50; // 限制动画帧率，保持各设备上动画速度一致
+const frameInterval = 1000 / targetFPS;
+
+function drawMatrix(timestamp) {
+  requestAnimationFrame(drawMatrix);
+
+  if (!timestamp) return;
+  if (!lastDrawTime) lastDrawTime = timestamp;
+  const elapsed = timestamp - lastDrawTime;
+  
+  if (elapsed < frameInterval) return;
+  
+  lastDrawTime = timestamp - (elapsed % frameInterval);
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.05)'; // 拖尾
+  ctx.fillRect(0, 0, cw, ch);
+  
+  // 颜色随状态改变
+  let isOver = document.body.classList.contains('state-over');
+  let color = '#00ff41';
+  if (document.body.classList.contains('state-alert')) color = '#00ffff';
+  if (isOver) color = '#ff003c';
+
+  if (!window.swirlAngle) window.swirlAngle = 0;
+  if (isOver) {
+    window.swirlAngle += 0.0015; // 再慢一倍的统一匀速旋转速度
+  } else {
+    window.swirlAngle = 0;
+  }
+
+  ctx.font = 'bold ' + fontSize + 'px monospace';
+
+  for (let i = 0; i < fallingCharArr.length; i++) {
+    let char = charArr[Math.floor(Math.random() * charArr.length)];
+
+    let x = i * fontSize;
+    let y = fallingCharArr[i];
+    let prevY = y - fontSize;
+
+    let drawX = x, drawY = y;
+    let prevDrawX = x, prevDrawY = prevY;
+    let charRotation = 0;
+
+    if (isOver) {
+      let cx = cw / 2;
+      let cy = ch / 2;
+
+      let dx = x - cx;
+      let dy = y - cy;
+      let r = Math.sqrt(dx*dx + dy*dy);
+      let angle = Math.atan2(dy, dx);
+
+      // 静态的轻微螺旋形状加上匀速的整体旋转
+      angle += window.swirlAngle + r * 0.001;
+
+      drawX = cx + r * Math.cos(angle);
+      drawY = cy + r * Math.sin(angle);
+      
+      // 保持字符自身正向，不偏转
+      charRotation = 0;
+
+      let prevDy = prevY - cy;
+      let prevR = Math.sqrt(dx*dx + prevDy*prevDy);
+      let prevAngle = Math.atan2(prevDy, dx) + window.swirlAngle + prevR * 0.001;
+      
+      prevDrawX = cx + prevR * Math.cos(prevAngle);
+      prevDrawY = cy + prevR * Math.sin(prevAngle);
+    }
+
+    if (isOver) {
+      // 在上一个位置覆盖彩色字符
+      ctx.save();
+      ctx.translate(prevDrawX, prevDrawY);
+      ctx.rotate(charRotation);
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+      ctx.fillText(char, 0, 0);
+      ctx.restore();
+
+      // 绘制当前头部
+      ctx.save();
+      ctx.translate(drawX, drawY);
+      ctx.rotate(charRotation);
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 20;
+      ctx.fillText(char, 0, 0);
+      ctx.restore();
+    } else {
+      // 在上一个位置覆盖彩色字符，保持拖尾彩色并增加辉光
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+      ctx.fillText(char, prevDrawX, prevDrawY);
+
+      // 绘制当前头部的亮白色字符及强辉光
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 20;
+      ctx.fillText(char, drawX, drawY);
+    }
+
+    if (fallingCharArr[i] > ch && Math.random() > 0.975) {
+      fallingCharArr[i] = 0;
+    }
+    fallingCharArr[i] += fontSize;
+  }  ctx.shadowBlur = 0;
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+requestAnimationFrame(drawMatrix);
+
+// --- 计时器逻辑 ---
+let elapsedTime = 0;
+let timerState = 0; // 0=停, 1=跑
+let startTime;
+let duration = 10 * 60;
+let alertDuration = 1 * 60;
+let soundEnabled = true;
+let nextAlertTime = 0;
+let nextEndTime = 0;
+let currentState = "normal";
+
+function init() {
+  loadSettings();
+  updateSysTime();
+  setInterval(updateSysTime, 1000);
+  updateDisplay();
+}
+
+function updateSysTime() {
+  const d = new Date();
+  document.getElementById('sys-time').innerText = 
+    String(d.getHours()).padStart(2,'0') + ':' + 
+    String(d.getMinutes()).padStart(2,'0') + ':' + 
+    String(d.getSeconds()).padStart(2,'0');
+}
+
+function calculateDuration() {
+  const h = parseInt(document.getElementById("hours").value) || 0;
+  const m = parseInt(document.getElementById("minutes").value) || 0;
+  const s = parseInt(document.getElementById("seconds").value) || 0;
+  return h * 3600 + m * 60 + s;
+}
+
+function toggleSound() {
+  soundEnabled = document.getElementById("sound-enabled").checked;
+  saveSettings();
+  if (soundEnabled) initAudio();
+}
+
+function toggleTimer() {
+  duration = calculateDuration() || 10 * 60;
+  alertDuration = (parseFloat(document.getElementById("alert-duration").value) || 1) * 60;
+  soundEnabled = document.getElementById("sound-enabled").checked;
+  saveSettings();
+  if (soundEnabled) initAudio();
+
+  const iconPlay = document.getElementById("icon-play");
+  const iconPause = document.getElementById("icon-pause");
+  const textExec = document.getElementById("text-exec");
+
+  if (timerState === 0) {
+    timerState = 1;
+    startTime = new Date();
+    startTime.setTime(startTime.getTime() - elapsedTime);
+    document.getElementById('sys-msg').innerText = ">_ UPLINK ESTABLISHED. COUNTDOWN ACTIVE.";
+    iconPlay.style.display = "none";
+    iconPause.style.display = "block";
+    textExec.innerText = "PAUSE";
+  } else {
+    timerState = 0;
+    const now = new Date();
+    elapsedTime = now.getTime() - startTime.getTime();
+    document.getElementById('sys-msg').innerText = ">_ CONNECTION PAUSED.";
+    iconPlay.style.display = "block";
+    iconPause.style.display = "none";
+    textExec.innerText = "EXECUTE";
+  }
+}
+
+function resetTimer() {
+  timerState = 0;
+  elapsedTime = 0;
+  nextAlertTime = 0;
+  nextEndTime = 0;
+  duration = calculateDuration() || 10 * 60;
+  alertDuration = (parseFloat(document.getElementById("alert-duration").value) || 1) * 60;
+  soundEnabled = document.getElementById("sound-enabled").checked;
+  saveSettings();
+  setState("normal");
+  document.getElementById('sys-msg').innerText = ">_ SYSTEM RESET. AWAITING INPUT...";
+
+  const iconPlay = document.getElementById("icon-play");
+  const iconPause = document.getElementById("icon-pause");
+  const textExec = document.getElementById("text-exec");
+  iconPlay.style.display = "block";
+  iconPause.style.display = "none";
+  textExec.innerText = "EXECUTE";
+
+  updateDisplay();
+}
+function setState(state) {
+  if (currentState === state) return;
+  currentState = state;
+  document.body.className = '';
+  if (state !== 'normal') {
+    document.body.classList.add('state-' + state);
+  }
+  const display = document.getElementById("countdown-display");
+  if (state === 'over') {
+    display.classList.add('glitch');
+  } else {
+    display.classList.remove('glitch');
+  }
+}
+
+function formatTimeStr(totalSeconds) {
+  const absSec = Math.abs(totalSeconds);
+  const h = Math.floor(absSec / 3600);
+  const m = Math.floor((absSec % 3600) / 60);
+  const s = absSec % 60;
+  const mm = m < 10 ? "0" + m : m;
+  const ss = s < 10 ? "0" + s : s;
+  let str = h > 0 ? (h < 10 ? "0"+h : h) + ":" + mm + ":" + ss : mm + ":" + ss;
+  if (totalSeconds < 0) str = "-" + str;
+  return str;
+}
+
+function triggerGlitch(display, timeStr) {
+  let styleEl = document.getElementById('dynamic-glitch-style');
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = 'dynamic-glitch-style';
+    document.head.appendChild(styleEl);
+  }
+
+  const rP = (min, max) => (Math.random() * (max - min) + min).toFixed(2);
+
+  const tx1 = rP(-15, 15), ty1 = rP(-5, 5), sk1 = rP(-20, 20), cp1 = rP(10, 90);
+  const tx2 = rP(-15, 15), ty2 = rP(-5, 5), sk2 = rP(-20, 20), cp2 = rP(10, 90);
+  const tx3 = rP(-15, 15), ty3 = rP(-5, 5), sk3 = rP(-20, 20), cp3 = rP(10, 90);
+  const tx4 = rP(-15, 15), ty4 = rP(-5, 5), sk4 = rP(-20, 20), cp4 = rP(10, 90);
+  const cp5 = rP(10, 90);
+
+  styleEl.innerHTML = `
+    @keyframes tickGlitch {
+      0% { transform: translate(0); text-shadow: -4px 0 var(--matrix-color-over), 4px 0 var(--matrix-color-alert); filter: hue-rotate(0deg); }
+      20% { transform: translate(${tx1}px, ${ty1}px) skewX(${sk1}deg); text-shadow: 10px 0 var(--matrix-color-over), -10px 0 var(--matrix-color-alert); filter: hue-rotate(90deg); }
+      40% { transform: translate(${tx2}px, ${ty2}px) skewX(${sk2}deg); text-shadow: -10px 0 var(--matrix-color-over), 10px 0 var(--matrix-color-alert); filter: hue-rotate(-90deg); }
+      60% { transform: translate(${tx3}px, ${ty3}px) skewX(${sk3}deg) scale(1.1); text-shadow: 5px 0 var(--matrix-color-over), -5px 0 var(--matrix-color-alert); }
+      80% { transform: translate(${tx4}px, ${ty4}px) skewX(${sk4}deg) scale(0.9); text-shadow: -5px 0 var(--matrix-color-over), 5px 0 var(--matrix-color-alert); }
+      100% { transform: translate(0); text-shadow: 0 0 10px var(--matrix-color), 0 0 20px var(--matrix-color), 0 0 40px var(--matrix-color-dim); filter: hue-rotate(0deg); }
+    }
+    @keyframes glitchTop {
+      0% { transform: translate(0); clip-path: polygon(0 0, 100% 0, 100% ${cp1}%, 0 ${cp1}%); opacity: 1; }
+      20% { transform: translate(${tx1}px, ${ty1}px) skewX(${sk1}deg); clip-path: polygon(0 0, 100% 0, 100% ${cp2}%, 0 ${cp2}%); opacity: 1; filter: hue-rotate(270deg) brightness(1.5); }
+      40% { transform: translate(${tx2}px, ${ty2}px) skewX(${sk2}deg); clip-path: polygon(0 0, 100% 0, 100% ${cp3}%, 0 ${cp3}%); opacity: 1; filter: none; }
+      60% { transform: translate(${tx3}px, ${ty3}px) skewX(${sk3}deg); clip-path: polygon(0 0, 100% 0, 100% ${cp4}%, 0 ${cp4}%); opacity: 1; filter: hue-rotate(90deg) brightness(1.5); }
+      80% { transform: translate(${tx4}px, ${ty4}px) skewX(${sk4}deg); clip-path: polygon(0 0, 100% 0, 100% ${cp5}%, 0 ${cp5}%); opacity: 1; filter: none; }
+      100% { transform: translate(0); clip-path: polygon(0 0, 100% 0, 100% ${cp1}%, 0 ${cp1}%); opacity: 0; }
+    }
+    @keyframes glitchBottom {
+      0% { transform: translate(0); clip-path: polygon(0 ${cp1}%, 100% ${cp1}%, 100% 100%, 0 100%); opacity: 1; }
+      20% { transform: translate(${-tx1}px, ${-ty1}px) skewX(${-sk1}deg); clip-path: polygon(0 ${cp2}%, 100% ${cp2}%, 100% 100%, 0 100%); opacity: 1; filter: hue-rotate(90deg) brightness(1.5); }
+      40% { transform: translate(${-tx2}px, ${-ty2}px) skewX(${-sk2}deg); clip-path: polygon(0 ${cp3}%, 100% ${cp3}%, 100% 100%, 0 100%); opacity: 1; filter: none; }
+      60% { transform: translate(${-tx3}px, ${-ty3}px) skewX(${-sk3}deg); clip-path: polygon(0 ${cp4}%, 100% ${cp4}%, 100% 100%, 0 100%); opacity: 1; filter: hue-rotate(270deg) brightness(1.5); }
+      80% { transform: translate(${-tx4}px, ${-ty4}px) skewX(${-sk4}deg); clip-path: polygon(0 ${cp5}%, 100% ${cp5}%, 100% 100%, 0 100%); opacity: 1; filter: none; }
+      100% { transform: translate(0); clip-path: polygon(0 ${cp1}%, 100% ${cp1}%, 100% 100%, 0 100%); opacity: 0; }
+    }
+  `;
+
+  const children = display.querySelectorAll('.digit');
+  if (children.length !== timeStr.length) {
+    let newHTML = '';
+    for (let i = 0; i < timeStr.length; i++) {
+      newHTML += `<span class="digit tick-glitch" data-text="${timeStr[i]}">${timeStr[i]}</span>`;
+    }
+    display.innerHTML = newHTML;
+  } else {
+    for (let i = 0; i < timeStr.length; i++) {
+      const char = timeStr[i];
+      const child = children[i];
+      if (child.textContent !== char) {
+        child.textContent = char;
+        child.setAttribute('data-text', char);
+        child.classList.remove('tick-glitch');
+        void child.offsetWidth;
+        child.classList.add('tick-glitch');
+      }
+    }
+  }
+}
+function updateDisplay() {
+  setTimeout(updateDisplay, 16);
+
+  const display = document.getElementById("countdown-display");
+  const msDisplay = document.getElementById("ms-display");
+
+  if (timerState === 1) {
+    const now = new Date();
+    elapsedTime = now.getTime() - startTime.getTime();
+    const remainingTime = duration - Math.floor(elapsedTime / 1000);
+
+    const timeStr = formatTimeStr(remainingTime);
+    if (display.innerText !== timeStr) {
+      triggerGlitch(display, timeStr);
+    }
+
+    if (remainingTime < 0) {
+      msDisplay.innerText = ".000";
+      setState("over");
+      document.getElementById('sys-msg').innerText = ">_ CRITICAL FAILURE: TIME DEPLETED.";
+      if (soundEnabled && elapsedTime >= nextEndTime) {
+        nextEndTime = elapsedTime + 1000 - (elapsedTime % 1000); // 确保精确到下一秒
+        playEndSound();
+      }
+    } else {
+      let ms = Math.floor(1000 - (elapsedTime % 1000));
+      if (ms === 1000) ms = 0;
+      msDisplay.innerText = "." + String(ms).padStart(3, '0');
+
+      if (remainingTime <= alertDuration) {
+        setState("alert");
+        document.getElementById('sys-msg').innerText = ">_ WARNING: APPROACHING DEADLINE.";
+        if (soundEnabled && elapsedTime >= nextAlertTime) {
+          nextAlertTime = elapsedTime + 1000 - (elapsedTime % 1000); // 确保精确到下一秒
+          playAlertSound();
+        }
+      } else {
+        setState("normal");
+        document.getElementById('sys-msg').innerText = ">_ UPLINK ESTABLISHED. COUNTDOWN ACTIVE.";
+      }
+    }
+  } else {
+    // 停止状态时
+    let displayTime = calculateDuration();
+    let ms = 0;
+    if (elapsedTime > 0) {
+      displayTime = duration - Math.floor(elapsedTime / 1000);
+      ms = Math.floor(1000 - (elapsedTime % 1000));
+      if (ms === 1000) ms = 0;
+    }
+    const timeStr = formatTimeStr(displayTime);
+    if (display.innerText !== timeStr) {
+      triggerGlitch(display, timeStr);
+    }
+    msDisplay.innerText = "." + String(ms).padStart(3, '0');
+  }
+}
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(()=>{});
+  } else if (document.exitFullscreen) {
+    document.exitFullscreen().catch(()=>{});
+  }
+}
+
+function stepNum(id, step) {
+  const el = document.getElementById(id);
+  if(el) {
+    let val = parseInt(el.value) || 0;
+    val += step;
+    if(val < 0) val = 0;
+    el.value = val;
+    if (timerState === 0) {
+      updateDisplay(); // Refresh display on UI change while stopped
+    }
+  }
+}
+
+function saveSettings() {
+  localStorage.setItem("matrix-timer-v2", JSON.stringify({
+    hours: document.getElementById("hours").value,
+    minutes: document.getElementById("minutes").value,
+    seconds: document.getElementById("seconds").value,
+    alertDuration: document.getElementById("alert-duration").value,
+    soundEnabled: document.getElementById("sound-enabled").checked
+  }));
+}
+
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem("matrix-timer-v2"));
+    if (s) {
+      document.getElementById("hours").value = s.hours || 0;
+      document.getElementById("minutes").value = s.minutes || 10;
+      document.getElementById("seconds").value = s.seconds || 0;
+      document.getElementById("alert-duration").value = s.alertDuration || 1;
+      document.getElementById("sound-enabled").checked = s.soundEnabled === true || s.soundEnabled === "Y"; // Fallback to handle old settings
+    }
+  } catch(e){}
+}
+
+init();
+</script>
+</body>
+</html>
